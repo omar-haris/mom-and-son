@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 408" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
   <title id="t">How it works inside Claude Code</title>
-  <desc id="d">A Claude Code session as a line with four moments. Session starts: the agent is shown what is already running. A command runs: what the agent just used is marked. The agent says done: it is held once until it stops what it started or keeps it with a reason. Session ends: whatever it started and did not keep is stopped. Anything that was running before the session is never touched.</desc>
+  <desc id="d">A Claude Code session as a line with four moments. Session starts: the agent is shown what is already running. A command runs: it is marked, so whatever it leaves behind is known to be the agent's. The agent says done: it is held once until it stops what it started or keeps it with a reason. Session ends: whatever it started and did not keep is stopped. Anything that was running before the session is never touched.</desc>
   <rect width="1280" height="408" rx="18" fill="#0F1117"/>
   <text x="60" y="58" font-size="13" font-weight="700" letter-spacing="1.6" fill="#6B7485">ONE CLAUDE CODE SESSION</text>
 
@@ -28,12 +28,12 @@
     </g>
     <g transform="translate(356 132)">
       <rect width="272" height="208" rx="16" fill="#171A22" stroke="#272C38"/>
-      <text x="24" y="40" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#7C83FF">PostToolUse</text>
+      <text x="24" y="40" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#7C83FF">every command</text>
       <text x="24" y="76" font-size="22" font-weight="700" fill="#F3F4F6">A command runs</text>
       <line x1="24" y1="98" x2="248" y2="98" stroke="#272C38"/>
-      <text x="24" y="130">Marks what the agent</text>
-      <text x="24" y="156">just used, so idle things</text>
-      <text x="24" y="182">stand out.</text>
+      <text x="24" y="130">Marks it, so whatever it</text>
+      <text x="24" y="156">leaves behind is known</text>
+      <text x="24" y="182">to be the agent's.</text>
     </g>
     <g transform="translate(652 132)">
       <rect width="272" height="208" rx="16" fill="#1D1B17" stroke="#F5B841" stroke-opacity=".55"/>

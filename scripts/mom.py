@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """mom-and-son: remember what an AI coding agent left running, and tidy it up.
 
-One file, standard library only. It works two ways:
+One file, standard library only. The skill works without it; this file makes the habits automatic where Python 3
+is already on the machine. It works two ways:
   * as a command the agent runs:   mom.py status | note | keep | tidy | done | install | uninstall
   * as a hook the agent's host runs:   mom.py hook   (reads the hook's JSON on stdin)
 
@@ -9,6 +10,7 @@ State lives in ~/.claude/mom-and-son/ (override with MOM_AND_SON_HOME):
   state.json    what is running, who started it, when it was last used, what was kept and why
   config.json   optional: your own probes, things to ignore, time limits
   history.log   one line for every start, keep, stop and reminder
+  shells/       one file per session: the shells its commands ran in (how leftover processes are recognised)
 """
 import argparse
 import datetime
@@ -17,18 +19,21 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
 
 HOME = os.environ.get("MOM_AND_SON_HOME") or os.path.join(os.path.expanduser("~"), ".claude", "mom-and-son")
-STATE, CONFIG, LOG = (os.path.join(HOME, n) for n in ("state.json", "config.json", "history.log"))
+STATE, CONFIG, LOG, SHELLS = (os.path.join(HOME, n) for n in ("state.json", "config.json", "history.log", "shells"))
+MARK = "MOM_AND_SON_SESSION"   # set in every command the agent runs, so what it starts can be recognised later
+PROCS = {}                     # filled by live(): what we know about each leftover process
 DEFAULTS = {
     "keep_hours": 3,        # a "keep" lasts this long after the thing was last used, then mom asks again
     "stop_on_exit": True,   # when a session ends, stop what it started and did not keep
     "ignore": [],           # regular expressions; matching ids are never tracked (your own always-on things)
-    "disable": [],          # built-in probes to switch off, by kind: docker, podman, container, simulator, emulator
+    "disable": [],          # built-in probes to switch off, by kind: process, docker, podman, container, simulator, emulator
     "probes": [],           # your own: {"kind": "vm", "list": "<command, one name per line>", "stop": "<command with {name}>"}
 }
 ME = os.path.abspath(__file__)
@@ -89,6 +94,181 @@ def ago(t):
     return f"{m} min" if m < 90 else f"{m // 60} h" if m < 2880 else f"{m // 1440} days"
 
 
+# ---------------------------------------------------------------- processes the agent's commands left behind
+def processes():
+    """Every process on the machine: pid -> {ppid, pgid, uid, rss (KB), start (epoch), stat, cmd}. Empty if we cannot look."""
+    out = {}
+    if os.path.exists("/proc/stat") and os.path.isdir("/proc/self"):          # Linux: read /proc, no tool needed
+        try:
+            with open("/proc/stat") as f:
+                boot = next(int(line.split()[1]) for line in f if line.startswith("btime"))
+            tick, page = os.sysconf("SC_CLK_TCK"), os.sysconf("SC_PAGE_SIZE") // 1024
+        except Exception:
+            return out
+        for name in os.listdir("/proc"):
+            if not name.isdigit():
+                continue
+            try:
+                with open(f"/proc/{name}/stat") as f:
+                    rest = f.read().rsplit(")", 1)[1].split()
+                with open(f"/proc/{name}/cmdline", "rb") as f:
+                    cmd = f.read().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+                out[int(name)] = {"ppid": int(rest[1]), "pgid": int(rest[2]), "uid": os.stat(f"/proc/{name}").st_uid,
+                                  "rss": int(rest[21]) * page, "start": boot + int(rest[19]) / tick, "stat": rest[0], "cmd": cmd}
+            except Exception:
+                continue
+        return out
+    if os.name != "posix" or not shutil.which("ps"):
+        return out
+    try:
+        text = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid=,uid=,rss=,stat=,lstart=,command="], capture_output=True,
+                              text=True, timeout=8, env={**os.environ, "LC_ALL": "C"}).stdout
+    except Exception:
+        return out
+    for line in text.splitlines():
+        f = line.split(None, 11)
+        try:
+            start = time.mktime(time.strptime(" ".join(f[6:11]), "%a %b %d %H:%M:%S %Y"))
+            out[int(f[0])] = {"ppid": int(f[1]), "pgid": int(f[2]), "uid": int(f[3]), "rss": int(f[4]), "start": start,
+                              "stat": f[5], "cmd": f[11] if len(f) > 11 else ""}
+        except Exception:
+            continue
+    return out
+
+
+def tracked(procs):
+    """(pid -> session id, parent -> children) for every process an agent session started and that is still here.
+
+    Three signs, any one is enough: it runs in a shell the session's commands ran in (or in that shell's process
+    group, which is how a job that outlived its shell is found), it carries the session mark in its environment
+    (readable on Linux), or its parent is such a process."""
+    shells, owner = {}, {}
+    for sid in (os.listdir(SHELLS) if os.path.isdir(SHELLS) else []):
+        try:
+            with open(os.path.join(SHELLS, sid)) as f:
+                for line in f:
+                    pid, at = line.split()[:2]
+                    shells[int(pid)] = (sid, float(at))
+        except Exception:
+            continue
+    mark = re.compile((MARK + "=([A-Za-z0-9_-]+)").encode())
+    for pid, p in procs.items():
+        for key in (pid, p["pgid"]):
+            hit, leader = shells.get(key), procs.get(key)
+            if hit and not (leader and leader["start"] > hit[1] + 3):    # else that number now belongs to a newer process
+                owner[pid] = hit[0]
+                break
+        if p["uid"] == os.getuid() and os.path.isdir("/proc/self"):
+            try:
+                with open(f"/proc/{pid}/environ", "rb") as f:
+                    m = mark.search(f.read())
+                if m:
+                    owner[pid] = m.group(1).decode()
+            except Exception:
+                pass
+    kids = {}
+    for pid, p in procs.items():
+        kids.setdefault(p["ppid"], []).append(pid)
+    queue = list(owner)
+    while queue:
+        pid = queue.pop()
+        for kid in kids.get(pid, []):
+            if kid not in owner:
+                owner[kid] = owner[pid]
+                queue.append(kid)
+    return owner, kids
+
+
+def subtree(pid, kids):
+    found, queue = [], [pid]
+    while queue:
+        pid = queue.pop(0)
+        if pid not in found:
+            found.append(pid)
+            queue.extend(kids.get(pid, []))
+    return found
+
+
+def ancestors(procs):
+    chain, pid = [], os.getpid()
+    while pid in procs and pid not in chain:
+        chain.append(pid)
+        pid = procs[pid]["ppid"]
+    return chain
+
+
+def listening():
+    """pid -> set of TCP ports it listens on, when lsof or ss is on the machine."""
+    ports = {}
+    if shutil.which("lsof"):
+        pid = None
+        for line in run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"], timeout=5)[1].splitlines():
+            if line.startswith("p") and line[1:].isdigit():
+                pid = int(line[1:])
+            elif line.startswith("n") and pid and line.rsplit(":", 1)[-1].isdigit():
+                ports.setdefault(pid, set()).add(int(line.rsplit(":", 1)[-1]))
+    elif shutil.which("ss"):
+        for line in run(["ss", "-H", "-ltnp"], timeout=5)[1].splitlines():
+            cols = line.split()
+            port = cols[3].rsplit(":", 1)[-1] if len(cols) > 3 else ""
+            for pid in re.findall(r"pid=(\d+)", line):
+                if port.isdigit():
+                    ports.setdefault(int(pid), set()).add(int(port))
+    return ports
+
+
+def leftovers():
+    """Process trees an agent session started that are still running: id -> what we know about it."""
+    procs = processes()
+    owner, kids = tracked(procs) if procs else ({}, {})
+    skip = set(ancestors(procs))
+    parent = procs.get(os.getpid(), {}).get("ppid")
+    if "hook" not in sys.argv[1:2] and parent in owner:      # run by the agent: the command it is part of is not a leftover
+        skip.update(subtree(parent, kids))
+    roots = [pid for pid in owner if pid not in skip and not procs[pid]["stat"].startswith("Z")
+             and (procs[pid]["ppid"] not in owner or procs[pid]["ppid"] in skip)]
+    ports, found = (listening() if roots else {}), {}
+    for root in sorted(roots):
+        tree = [p for p in subtree(root, kids) if p in procs and p not in skip]
+        parts = procs[root]["cmd"].split(None, 1) or ["?"]
+        name = " ".join([os.path.basename(parts[0])] + parts[1:])
+        open_ports = sorted(set().union(*(ports.get(p, set()) for p in tree)))
+        size = sum(procs[p]["rss"] for p in tree) // 1024
+        info = [f"running {ago(procs[root]['start'])}", f"{size} MB"]
+        if len(tree) > 1:
+            info.append(f"{len(tree)} processes")
+        if open_ports:
+            info.append("port " + ", ".join(map(str, open_ports)))
+        found[f"process:{root}"] = {
+            "owner": owner[root], "born": procs[root]["start"], "info": ", ".join(info),
+            "name": name if len(name) <= 60 else name[:57] + "...", "cmd": procs[root]["cmd"],
+            "app": any(".app/Contents/MacOS/" in procs[p]["cmd"] for p in tree), "stop": f"{command()} end {root}"}
+    return found
+
+
+def end(root):
+    """Stop one leftover process and everything it started: ask first, force after five seconds."""
+    procs = processes()
+    owner, kids = tracked(procs)
+    if root not in owner:
+        sys.exit(f"mom: process {root} was not started by an agent session. Not touching it.")
+    mine = set(ancestors(procs))
+    tree = {p: procs[p]["start"] for p in subtree(root, kids) if p in procs and p not in mine}
+    alive = lambda now_: [p for p, born in tree.items() if p in now_ and now_[p]["start"] == born
+                          and not now_[p]["stat"].startswith("Z")]
+    for sig in (signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)):
+        for pid in reversed(alive(processes())):
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        for _ in range(25):
+            time.sleep(0.2)
+            if not alive(processes()):
+                return True
+    return False
+
+
 # ---------------------------------------------------------------- probes: what is running right now
 def probe_names(binary, cmd, pick):
     if not shutil.which(binary):
@@ -130,22 +310,31 @@ def live(cfg, st):
             log("gone", rid)
         else:
             out[rid] = note.get("stop", "")
+    PROCS.clear()
+    if "process" not in cfg["disable"]:
+        PROCS.update(leftovers())
+        out.update({rid: p["stop"] for rid, p in PROCS.items()})
     ignore = [re.compile(x) for x in cfg["ignore"]]
-    return {rid: stop for rid, stop in out.items() if not any(x.search(rid) for x in ignore)}
+    seen_as = lambda rid: (rid, "process:" + PROCS[rid]["cmd"]) if rid in PROCS else (rid,)
+    return {rid: stop for rid, stop in out.items() if not any(x.search(text) for x in ignore for text in seen_as(rid))}
 
 
 def refresh(cfg, st, sid=None, at_start=False):
     """Bring state in line with what is running. New things belong to the session that was working (if any)."""
     running = live(cfg, st)
     for rid, stop in running.items():
-        thing = st["things"].get(rid)
+        thing, proc = st["things"].get(rid), PROCS.get(rid)
+        if thing and proc and thing.get("born") != proc["born"]:
+            thing = None                  # same number, a different process
         if thing is None:
-            owner = None if at_start else sid
+            owner = proc["owner"] if proc else None if at_start else sid
             thing = st["things"][rid] = {"first": now(), "used": now(), "owner": owner, "users": {}}
             log("found" if owner is None else "started", rid, owner or "already running")
         elif thing.get("owner") == "pending" and sid:
             thing["owner"] = sid
         thing["stop"] = stop
+        if proc:
+            thing.update({k: proc[k] for k in ("owner", "born", "info", "name", "app")})
     for rid in [r for r in st["things"] if r not in running]:
         log("stopped", rid)
         del st["things"][rid]
@@ -179,8 +368,12 @@ def describe(cfg, st, rid, sid=None):
     owner = t.get("owner")
     who = ("started by this session" if owner == "pending" or (sid and owner == sid)
            else "was already running, not started by the agent" if owner is None
-           else "started by an earlier session" if session_over(st, owner) else "started by another session")
-    line = f"  - {rid}   {who}, last used {ago(t.get('used', t['first']))} ago"
+           else "left by an earlier session" if session_over(st, owner) else "started by another session")
+    if rid.startswith("process:") and t.get("info"):
+        line = f"  - {rid}   {t.get('name', '')}   {who}, {t['info']}"
+        line += "   (an app: it is not stopped for you when the session ends)" if t.get("app") else ""
+    else:
+        line = f"  - {rid}   {who}, last used {ago(t.get('used', t['first']))} ago"
     if t.get("keep"):
         line += f"   kept: {t['keep'].get('why', '')}" + ("" if kept(cfg, t) else " (that was a while ago)")
     why = st["notes"].get(rid, {}).get("why")
@@ -210,13 +403,29 @@ def hook():
         for rid, thing in st["things"].items():
             if thing.get("owner") == "pending":
                 thing["owner"] = sid
-            if rid.split(":", 1)[1] in text:
+            if not rid.startswith("process:") and rid.split(":", 1)[1] in text:
                 thing["used"] = now()
                 thing.setdefault("users", {})[sid] = now()
         save(STATE, st)
         return
 
     if event == "SessionStart":
+        env_file = os.environ.get("CLAUDE_ENV_FILE")
+        if env_file and os.name == "posix" and re.fullmatch(r"[A-Za-z0-9_-]+", sid):
+            # every command of this session then says which shell it ran in; that is how its leftovers are found
+            line = (f"export {MARK}={sid}; echo \"$$ $(date +%s)\" >> {shlex.quote(os.path.join(SHELLS, sid))} "
+                    "2>/dev/null || true\n")
+            try:
+                os.makedirs(SHELLS, exist_ok=True)
+                for old in os.listdir(SHELLS):
+                    if now() - os.path.getmtime(os.path.join(SHELLS, old)) > 14 * 86400:
+                        os.remove(os.path.join(SHELLS, old))
+                with open(env_file, "a+", encoding="utf-8") as f:
+                    f.seek(0)
+                    if line not in f.read():
+                        f.write(line)
+            except Exception:
+                pass
         running = refresh(cfg, st, sid, at_start=True)
         for old in [s for s, v in st["sessions"].items() if now() - v.get("seen", 0) > 14 * 86400]:
             del st["sessions"][old]
@@ -255,7 +464,7 @@ def hook():
         if cfg["stop_on_exit"] and data.get("reason") != "clear":
             for rid in owed(cfg, st, sid):
                 thing = st["things"][rid]
-                if thing.get("owner") == sid and thing.get("stop"):
+                if thing.get("owner") == sid and thing.get("stop") and not thing.get("app"):
                     ok, _ = run(thing["stop"], timeout=60)
                     log("auto-stopped" if ok else "auto-stop failed", rid, "session ended")
                     if ok:
@@ -281,7 +490,7 @@ def cmd_status(args):
         return
     print("Running now:")
     for rid in sorted(running):
-        print(describe(cfg, st, rid))
+        print(describe(cfg, st, rid, os.environ.get(MARK)))
 
 
 def cmd_note(args):
@@ -380,12 +589,14 @@ def main():
     t.add_argument("--idle", type=float)
     d = sub.add_parser("done", help="forget a note after you stopped the thing yourself")
     d.add_argument("name")
+    e = sub.add_parser("end", help="stop one leftover process and everything it started (what tidy runs for a process)")
+    e.add_argument("pid", type=int)
     for name in ("install", "uninstall"):
         i = sub.add_parser(name, help=f"{name} the hooks in the agent's settings file")
         i.add_argument("--settings", default=os.path.join("~", ".claude", "settings.json"))
     sub.add_parser("hook", help="called by the agent's host; reads the hook JSON on stdin")
     args = p.parse_args()
-    {"status": cmd_status, "note": cmd_note, "keep": cmd_keep, "tidy": cmd_tidy, "done": cmd_done, "hook": lambda a: hook(),
+    {"end": lambda a: sys.exit(0 if end(a.pid) else 1), "status": cmd_status, "note": cmd_note, "keep": cmd_keep, "tidy": cmd_tidy, "done": cmd_done, "hook": lambda a: hook(),
      "install": cmd_install, "uninstall": lambda a: cmd_install(a, remove=True)}[args.cmd](args)
 
 

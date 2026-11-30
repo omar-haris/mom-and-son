@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 452" role="img" aria-labelledby="t d" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="19">
   <title id="t">What it looks like</title>
-  <desc id="d">A terminal. The agent says the preview is ready. mom-and-son answers that three things from this session are still running. The agent stops two of them and tells the user that the preview is still up and how to stop it.</desc>
+  <desc id="d">A terminal. The agent says the preview is ready. mom-and-son answers that three things from this session are still running: a forgotten script, a container and the dev server. The agent stops two of them and tells the user that the dev server is still up and how to stop it.</desc>
   <rect width="1280" height="452" rx="18" fill="#0F1117"/>
   <rect width="1280" height="48" rx="18" fill="#171A22"/><rect y="30" width="1280" height="18" fill="#171A22"/>
   <circle cx="30" cy="24" r="7" fill="#FF5F57"/><circle cx="54" cy="24" r="7" fill="#FEBC2E"/><circle cx="78" cy="24" r="7" fill="#28C840"/>
   <g fill="#C9D1DC">
     <text x="36" y="96"><tspan fill="#7C83FF">●</tspan> The preview is ready at localhost:3000.</text>
     <text x="36" y="150" fill="#F5B841">mom-and-son: before you finish, tidy up. Still running because of this session:</text>
-    <text x="62" y="182" fill="#8B93A3">- docker:api-test   started by this session, last used 40 min ago</text>
-    <text x="62" y="214" fill="#8B93A3">- emulator:emulator-5554   started by this session, last used 2 h ago</text>
-    <text x="62" y="246" fill="#8B93A3">- docker:web-preview   started by this session, last used 1 min ago</text>
-    <text x="36" y="300"><tspan fill="#7C83FF">●</tspan> Stopped api-test and the emulator.</text>
-    <text x="62" y="332">Still running: <tspan fill="#4ADE80">web-preview</tspan>, so you can look at the page.</text>
-    <text x="62" y="364">Stop it with: docker stop web-preview</text>
+    <text x="62" y="182" fill="#8B93A3">- process:48377   python watch.py   started by this session, running 2 h, 96 MB</text>
+    <text x="62" y="214" fill="#8B93A3">- docker:api-test   started by this session, last used 40 min ago</text>
+    <text x="62" y="246" fill="#8B93A3">- process:48213   npm run dev   started by this session, running 12 min, 410 MB, port 3000</text>
+    <text x="36" y="300"><tspan fill="#7C83FF">●</tspan> Stopped the watcher and api-test.</text>
+    <text x="62" y="332">Still running: <tspan fill="#4ADE80">the dev server on port 3000</tspan>, so you can look at the page.</text>
+    <text x="62" y="364">Stop it with: mom.py tidy 48213</text>
     <text x="36" y="414" fill="#6B7485">❯ <tspan fill="#C9D1DC">▍</tspan></text>
   </g>
 </svg>
