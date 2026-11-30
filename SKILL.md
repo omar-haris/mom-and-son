@@ -8,7 +8,7 @@ description: Clean up after yourself. Use BEFORE starting anything that keeps ru
 A son who leaves his toys all over the house has a mom who picks them up. Be the son who puts them away himself.
 
 Everything you start on someone's computer costs them memory, processor time, battery and disk for as long as it runs.
-A virtual machine left idle for two days is not "ready for later". It is a mess the user has to find and clean.
+A virtual machine left idle is not "ready for later". It is a mess the user has to find and clean.
 
 ## The five habits
 
