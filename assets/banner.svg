@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" role="img" aria-labelledby="t d" font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', 'Segoe UI', system-ui, sans-serif">
+  <title id="t">Mom and son</title>
+  <desc id="d">On the left, a boy walks away from toy blocks scattered on the floor, each one a program left running. On the right, the same blocks are put away on a shelf, one is kept on purpose, and mom holds a short checklist.</desc>
+  <rect width="1200" height="460" rx="28" fill="#FBF3E4"/>
+  <path d="M600 0h572a28 28 0 0 1 28 28v404a28 28 0 0 1-28 28H600z" fill="#EEF4EA"/>
+  <rect y="372" width="1200" height="88" fill="#000" opacity=".045"/>
+  <path d="M0 372h1200" stroke="#3A332B" stroke-opacity=".18" stroke-width="2"/>
+
+  <!-- labels -->
+  <text x="48" y="62" font-size="20" font-weight="700" fill="#B4532A" letter-spacing="1.5">WITHOUT</text>
+  <text x="648" y="62" font-size="20" font-weight="700" fill="#2F7A55" letter-spacing="1.5">WITH MOM AND SON</text>
+
+  <!-- left: the mess -->
+  <g font-size="15" font-weight="700" fill="#fff" text-anchor="middle">
+    <g transform="translate(120 318) rotate(-14)"><rect x="-78" y="-34" width="156" height="68" rx="14" fill="#E4572E"/><text y="-2">virtual machine</text><text y="18" font-weight="500" opacity=".9">27 GB, idle 2 days</text></g>
+    <g transform="translate(285 338) rotate(9)"><rect x="-56" y="-28" width="112" height="56" rx="14" fill="#4C6FD9"/><text y="-1">dev server</text><text y="17" font-weight="500" opacity=".9">:3000</text></g>
+    <g transform="translate(210 232) rotate(21)"><rect x="-50" y="-26" width="100" height="52" rx="14" fill="#8A5BD6"/><text y="5">emulator</text></g>
+    <g transform="translate(398 300) rotate(-24)"><rect x="-44" y="-24" width="88" height="48" rx="14" fill="#D9963A"/><text y="5">tunnel</text></g>
+    <g transform="translate(350 208) rotate(-6)"><rect x="-40" y="-22" width="80" height="44" rx="12" fill="#3FA796"/><text y="5">tmp/</text></g>
+  </g>
+  <!-- heat marks over the big block -->
+  <g stroke="#E4572E" stroke-width="4" stroke-linecap="round" fill="none" opacity=".7">
+    <path d="M78 258c-8-10 8-16 0-28"/><path d="M104 250c-8-10 8-16 0-28"/><path d="M130 256c-8-10 8-16 0-28"/>
+  </g>
+  <!-- the son, walking off -->
+  <g transform="translate(508 268)">
+    <ellipse cx="0" cy="104" rx="34" ry="6" fill="#000" opacity=".08"/>
+    <path d="M-14 62l-10 40" stroke="#2F3A5F" stroke-width="13" stroke-linecap="round"/>
+    <path d="M12 62l16 38" stroke="#2F3A5F" stroke-width="13" stroke-linecap="round"/>
+    <rect x="-26" y="-8" width="52" height="76" rx="20" fill="#F2B544"/>
+    <path d="M22 14l22 22" stroke="#F2B544" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="0" cy="-34" r="27" fill="#F6CFA8"/>
+    <path d="M-27-38c2-22 20-30 36-24 12 4 18 14 18 26-14 2-28-4-36-14-4 8-10 12-18 12z" fill="#5B3A22"/>
+    <circle cx="10" cy="-30" r="3" fill="#3A332B"/>
+    <path d="M6-18q6 4 12 0" stroke="#3A332B" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <text x="50" y="-52" font-size="19" font-weight="700" fill="#3A332B">“done!”</text>
+  </g>
+
+  <!-- right: the shelf -->
+  <g transform="translate(672 0)">
+    <rect x="0" y="118" width="280" height="12" rx="6" fill="#B98A5A"/>
+    <rect x="0" y="232" width="280" height="12" rx="6" fill="#B98A5A"/>
+    <rect x="0" y="346" width="280" height="12" rx="6" fill="#B98A5A"/>
+    <rect x="-6" y="96" width="12" height="276" rx="6" fill="#A6774A"/>
+    <rect x="274" y="96" width="12" height="276" rx="6" fill="#A6774A"/>
+    <g font-size="14" font-weight="700" text-anchor="middle" fill="#6E675D">
+      <rect x="14" y="156" width="132" height="76" rx="14" fill="#DDD8CC"/><text x="80" y="190">virtual machine</text><text x="80" y="210" font-weight="500">stopped</text>
+      <rect x="158" y="176" width="100" height="56" rx="14" fill="#DDD8CC"/><text x="208" y="200">emulator</text><text x="208" y="218" font-weight="500">stopped</text>
+      <rect x="20" y="294" width="88" height="52" rx="14" fill="#DDD8CC"/><text x="64" y="317">tunnel</text><text x="64" y="335" font-weight="500">stopped</text>
+    </g>
+    <!-- the one kept on purpose -->
+    <rect x="124" y="282" width="132" height="64" rx="14" fill="#4C6FD9"/>
+    <rect x="120" y="278" width="140" height="72" rx="17" fill="none" stroke="#4C6FD9" stroke-opacity=".35" stroke-width="4"/>
+    <g font-size="14" font-weight="700" text-anchor="middle" fill="#fff"><text x="190" y="310">dev server</text><text x="190" y="329" font-weight="500" opacity=".92">kept: you’re testing</text></g>
+  </g>
+
+  <!-- mom with the checklist -->
+  <g transform="translate(1066 250)">
+    <ellipse cx="0" cy="122" rx="44" ry="7" fill="#000" opacity=".08"/>
+    <path d="M-34 122c0-60 10-92 34-92s34 32 34 92z" fill="#2F7A55"/>
+    <circle cx="0" cy="-8" r="30" fill="#F6CFA8"/>
+    <path d="M-32-6c-4-34 18-46 36-44 20 2 32 18 28 44-10-8-16-18-18-28-10 12-26 20-46 28z" fill="#3B2A20"/>
+    <circle cx="26" cy="-46" r="13" fill="#3B2A20"/>
+    <circle cx="-10" cy="-6" r="3" fill="#3A332B"/><circle cx="10" cy="-6" r="3" fill="#3A332B"/>
+    <path d="M-9 6q9 8 18 0" stroke="#3A332B" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M-30 50l-34 4" stroke="#2F7A55" stroke-width="13" stroke-linecap="round"/>
+    <!-- checklist -->
+    <g transform="translate(-128 -6) rotate(-5)">
+      <rect width="82" height="104" rx="10" fill="#fff" stroke="#3A332B" stroke-opacity=".2" stroke-width="2"/>
+      <g stroke="#2F7A55" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 26l6 6 10-12"/><path d="M12 52l6 6 10-12"/><path d="M12 78l6 6 10-12"/>
+      </g>
+      <g stroke="#3A332B" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"><path d="M38 26h30"/><path d="M38 52h24"/><path d="M38 78h30"/></g>
+    </g>
+  </g>
+
+  <text x="48" y="424" font-size="19" font-weight="500" fill="#6B5E4E">Everything it started is still running.</text>
+  <text x="648" y="424" font-size="19" font-weight="500" fill="#3F5F4D">Put away, and one kept on purpose.</text>
+</svg>
